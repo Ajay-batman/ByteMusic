@@ -69,7 +69,7 @@ const AppContent: React.FC = () => {
     if (playerStage !== 'closing') return;
     const timer = window.setTimeout(() => {
       setPlayerStage('closed');
-    }, 380);
+    }, 270);
     return () => window.clearTimeout(timer);
   }, [playerStage]);
 

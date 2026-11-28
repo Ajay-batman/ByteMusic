@@ -44,7 +44,7 @@ export const HeroPlayerTransitionOverlay: React.FC = () => {
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-[60] overflow-hidden"
     >
-      {/* Flying Liquid Glass Shell Ghost */}
+      {/* Flying Liquid Glass Shell Ghost (GPU transform-only, zero blur FBO reallocation) */}
       <div
         ref={shellRef}
         style={{
@@ -52,18 +52,17 @@ export const HeroPlayerTransitionOverlay: React.FC = () => {
           top: 0,
           left: 0,
           transformOrigin: 'center center',
-          backdropFilter: 'blur(18px) saturate(190%)',
-          WebkitBackdropFilter: 'blur(18px) saturate(190%)',
+          willChange: 'transform',
           boxShadow: useDarkInk
             ? 'inset 0 1.5px 1px rgba(255,255,255,0.95), 0 24px 52px -12px rgba(15,23,42,0.28)'
-            : 'inset 0 1.5px 1.5px rgba(255,255,255,0.75), 0 28px 60px -14px rgba(0,0,0,0.6)',
+            : 'inset 0 1.5px 1.5px rgba(255,255,255,0.65), 0 28px 60px -14px rgba(0,0,0,0.58)',
         }}
         className={`border ${
           isFrost
-            ? 'border-white/85 bg-white/35'
+            ? 'border-white/90 bg-white/75'
             : isAurora
-            ? 'border-white/60 bg-white/15'
-            : 'border-white/35 bg-white/10'
+            ? 'border-white/50 bg-[#0d2232]/75'
+            : 'border-white/35 bg-[#161626]/75'
         }`}
       />
 
@@ -75,14 +74,15 @@ export const HeroPlayerTransitionOverlay: React.FC = () => {
           top: 0,
           left: 0,
           transformOrigin: 'center center',
+          willChange: 'transform',
         }}
         className="flex items-center justify-center"
       >
         <div className="w-full h-full rounded-full bg-gradient-to-tr from-rose-400 via-amber-300 to-fuchsia-500 p-[3px] shadow-2xl flex items-center justify-center">
           <div
             className={`w-full h-full rounded-full flex items-center justify-center relative overflow-hidden ${
-              isFrost ? 'bg-white/75' : 'bg-slate-950/65'
-            } backdrop-blur-md`}
+              isFrost ? 'bg-white/80' : 'bg-slate-950/75'
+            }`}
           >
             {artworkUrl && (
               <img
@@ -125,12 +125,11 @@ export const HeroPlayerTransitionOverlay: React.FC = () => {
           top: 0,
           left: 0,
           transformOrigin: 'center center',
-          backdropFilter: 'blur(14px) saturate(185%)',
-          WebkitBackdropFilter: 'blur(14px) saturate(185%)',
+          willChange: 'transform',
         }}
         className={`rounded-full flex items-center justify-center shadow-lg border ${
           useDarkInk
-            ? 'bg-white/70 border-white text-slate-950'
+            ? 'bg-white/85 border-white text-slate-950'
             : 'bg-white/25 border-white/60 text-white'
         }`}
       >
@@ -145,12 +144,11 @@ export const HeroPlayerTransitionOverlay: React.FC = () => {
           top: 0,
           left: 0,
           transformOrigin: 'center center',
-          backdropFilter: 'blur(14px) saturate(185%)',
-          WebkitBackdropFilter: 'blur(14px) saturate(185%)',
+          willChange: 'transform',
         }}
         className={`rounded-full flex items-center justify-center shadow-lg border ${
           useDarkInk
-            ? 'bg-white/60 border-white/90 text-slate-950'
+            ? 'bg-white/80 border-white/90 text-slate-950'
             : 'bg-white/20 border-white/50 text-white'
         }`}
       >
