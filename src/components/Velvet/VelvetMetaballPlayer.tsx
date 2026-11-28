@@ -30,6 +30,8 @@ import {
   runContainerOpenFromMiniPlayer,
   runFlipCoverAnimation,
   runFlipToMiniPlayer,
+  runHeroCollapseTransition,
+  runHeroExpandTransition,
 } from '../../utils/motion';
 
 function formatTimeSeconds(sec: number): string {
@@ -190,6 +192,12 @@ export const VelvetMetaballFullPlayer: React.FC<VelvetMetaballFullPlayerProps> =
   const cardGooRef = useRef<HTMLDivElement>(null);
   const cardGlassRef = useRef<HTMLDivElement>(null);
   const cardContentRef = useRef<HTMLDivElement>(null);
+  const cardWrapperRef = useRef<HTMLDivElement>(null);
+  const cardTopBarRef = useRef<HTMLDivElement>(null);
+  const cardSubDetailsRef = useRef<HTMLDivElement>(null);
+  const expTitleRef = useRef<HTMLHeadingElement>(null);
+  const dockNavRef = useRef<HTMLElement>(null);
+  const dockBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const discRef = useRef<HTMLDivElement>(null);
   const discFlipRef = useRef<HTMLDivElement>(null);
   const vizBarsRef = useRef<(HTMLSpanElement | null)[]>([]);
@@ -699,11 +707,27 @@ export const VelvetMetaballFullPlayer: React.FC<VelvetMetaballFullPlayerProps> =
 
   useLayoutEffect(() => {
     if (!currentTrack) return;
+    const expAnchors = {
+      backdrop: sheetRef.current,
+      cardWrapper: cardWrapperRef.current,
+      dockWrapper: dockNavRef.current,
+      cardTopBar: cardTopBarRef.current,
+      cardSubDetails: cardSubDetailsRef.current,
+      shell: cardGlassRef.current,
+      disc: discFlipRef.current,
+      title: expTitleRef.current,
+      play: dockBtnRefs.current[1] || null,
+      next: dockBtnRefs.current[2] || null,
+    };
+
     if (isClosing) {
+      if (runHeroCollapseTransition(expAnchors)) return;
       runContainerCloseToMiniPlayer(sheetRef.current);
       runFlipToMiniPlayer(discFlipRef.current);
       return;
     }
+
+    if (runHeroExpandTransition(expAnchors)) return;
     runContainerOpenFromMiniPlayer(sheetRef.current);
     const origin = consumeTransitionOrigin(currentTrack.album.images[0]?.url);
     runFlipCoverAnimation(discFlipRef.current, origin);
@@ -903,6 +927,7 @@ export const VelvetMetaballFullPlayer: React.FC<VelvetMetaballFullPlayerProps> =
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center w-full max-w-md my-3 gap-5 pointer-events-none">
         {/* MAIN LIQUID GLASS PLAYER CARD */}
         <div
+          ref={cardWrapperRef}
           onClick={(e) => e.stopPropagation()}
           className="relative w-[348px] max-w-full flex items-center justify-center pointer-events-auto"
         >
@@ -934,7 +959,7 @@ export const VelvetMetaballFullPlayer: React.FC<VelvetMetaballFullPlayerProps> =
             className="relative z-10 w-full px-5 sm:px-6 py-6 flex flex-col items-center will-change-transform"
           >
             {/* Track Selector Pills */}
-            <div className="w-full flex items-center justify-between gap-1.5 mb-5">
+            <div ref={cardTopBarRef} className="w-full flex items-center justify-between gap-1.5 mb-5">
               {selectorTracks.map((track) => {
                 const active = track.id === currentTrack.id;
                 return (
@@ -993,28 +1018,30 @@ export const VelvetMetaballFullPlayer: React.FC<VelvetMetaballFullPlayerProps> =
 
             {/* Track Title, Artist & 16-Bar Live Frequency Visualizer */}
             <div className="text-center mt-4 w-full">
-              <h1 className={`text-xl font-bold tracking-tight truncate px-2 ${isFrost ? 'text-slate-900' : 'text-white'}`}>
+              <h1 ref={expTitleRef} className={`text-xl font-bold tracking-tight truncate px-2 ${isFrost ? 'text-slate-900' : 'text-white'}`}>
                 {currentTrack.name}
               </h1>
-              <p className={`text-xs font-medium mt-0.5 truncate px-2 ${isFrost ? 'text-slate-600' : 'text-white/65'}`}>
-                {currentTrack.artists.map((a) => a.name).join(', ')} â€¢ Lossless Audio
-              </p>
+              <div ref={cardSubDetailsRef}>
+                <p className={`text-xs font-medium mt-0.5 truncate px-2 ${isFrost ? 'text-slate-600' : 'text-white/65'}`}>
+                  {currentTrack.artists.map((a) => a.name).join(', ')} • Lossless Audio
+                </p>
 
-              {/* 16-Bar Live Audio Visualizer */}
-              <div
-                aria-hidden="true"
-                className="flex items-end justify-center gap-1 h-6 mt-3 px-6"
-              >
-                {Array.from({ length: 16 }).map((_, idx) => (
-                  <span
-                    key={idx}
-                    ref={(el) => {
-                      vizBarsRef.current[idx] = el;
-                    }}
-                    style={{ transformOrigin: 'bottom' }}
-                    className={`w-1 h-full rounded-full transition-colors duration-300 ${isFrost ? 'bg-slate-900/75' : 'bg-white/85'}`}
-                  />
-                ))}
+                {/* 16-Bar Live Audio Visualizer */}
+                <div
+                  aria-hidden="true"
+                  className="flex items-end justify-center gap-1 h-6 mt-3 px-6"
+                >
+                  {Array.from({ length: 16 }).map((_, idx) => (
+                    <span
+                      key={idx}
+                      ref={(el) => {
+                        vizBarsRef.current[idx] = el;
+                      }}
+                      style={{ transformOrigin: 'bottom' }}
+                      className={`w-1 h-full rounded-full transition-colors duration-300 ${isFrost ? 'bg-slate-900/75' : 'bg-white/85'}`}
+                    />
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -1087,6 +1114,7 @@ export const VelvetMetaballFullPlayer: React.FC<VelvetMetaballFullPlayerProps> =
 
         {/* METABALL TRANSPORT CONTROL DOCK (Previous, Play/Pause, Next, Favorite) */}
         <nav
+          ref={dockNavRef}
           aria-label="Playback Transport Controls"
           onClick={(e) => e.stopPropagation()}
           onPointerDown={handleDockPointerDown}
@@ -1182,6 +1210,9 @@ export const VelvetMetaballFullPlayer: React.FC<VelvetMetaballFullPlayerProps> =
               return (
                 <button
                   key={btn.id}
+                  ref={(el) => {
+                    dockBtnRefs.current[idx] = el;
+                  }}
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();

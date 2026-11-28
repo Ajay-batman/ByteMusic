@@ -10,6 +10,7 @@ import { MobileBottomNav } from './components/Mobile/MobileBottomNav';
 import { MobileMiniPlayer } from './components/Mobile/MobileMiniPlayer';
 import { VelvetMetaballNav } from './components/Velvet/VelvetMetaballNav';
 import { ThemePickerModal } from './components/Common/ThemePickerModal';
+import { HeroPlayerTransitionOverlay } from './components/Common/HeroPlayerTransitionOverlay';
 import { AppView, Playlist } from './types/spotify';
 import { getRouteTransitionClass, prefetchRouteChunks } from './utils/motion';
 import { Loader2 } from 'lucide-react';
@@ -68,7 +69,7 @@ const AppContent: React.FC = () => {
     if (playerStage !== 'closing') return;
     const timer = window.setTimeout(() => {
       setPlayerStage('closed');
-    }, 260);
+    }, 380);
     return () => window.clearTimeout(timer);
   }, [playerStage]);
 
@@ -252,6 +253,9 @@ const AppContent: React.FC = () => {
 
       {/* Global Multi-Theme Picker Modal */}
       <ThemePickerModal />
+
+      {/* Shared-Element Hero Transition Ghost Overlay */}
+      <HeroPlayerTransitionOverlay />
     </div>
   );
 };

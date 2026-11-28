@@ -12,7 +12,9 @@ import {
 import { usePlayback, usePlaybackProgress } from '../../context/PlaybackContext';
 import { useTheme } from '../../context/ThemeContext';
 import {
+  captureMiniHeroSnapshot,
   captureTransitionOrigin,
+  registerMiniHeroAnchors,
   registerMiniPlayerArtwork,
   registerMiniPlayerCatchCallback,
   registerMiniPlayerContainer,
@@ -114,6 +116,9 @@ export const VelvetMetaballVolumeMiniPlayer: React.FC<VelvetMetaballVolumeMiniPl
   const miniInfoRef = useRef<HTMLDivElement>(null);
   const artworkDiscRef = useRef<HTMLDivElement>(null);
   const bounceStageRef = useRef<HTMLDivElement>(null);
+  const miniTitleRef = useRef<HTMLDivElement>(null);
+  const miniPlayBtnRef = useRef<HTMLButtonElement>(null);
+  const miniNextBtnRef = useRef<HTMLButtonElement>(null);
   const countdownSvgRef = useRef<SVGSVGElement>(null);
   const countdownCircleRef = useRef<SVGCircleElement>(null);
   const wakePhysicsRef = useRef<(() => void) | null>(null);
@@ -121,6 +126,14 @@ export const VelvetMetaballVolumeMiniPlayer: React.FC<VelvetMetaballVolumeMiniPl
   useEffect(() => {
     registerMiniPlayerArtwork(artworkDiscRef.current);
     registerMiniPlayerContainer(primaryContentRef.current, bounceStageRef.current);
+    registerMiniHeroAnchors({
+      stage: bounceStageRef.current,
+      shell: primaryGlassRef.current,
+      disc: artworkDiscRef.current,
+      title: miniTitleRef.current,
+      play: miniPlayBtnRef.current,
+      next: miniNextBtnRef.current,
+    });
     registerMiniPlayerCatchCallback((impactMomentum = 0.16) => {
       const s = phys.current;
       // Exact kinetic impact reaction from ios_liquid_glass_hero_music_player.tsx:
@@ -138,6 +151,7 @@ export const VelvetMetaballVolumeMiniPlayer: React.FC<VelvetMetaballVolumeMiniPl
     return () => {
       registerMiniPlayerArtwork(null);
       registerMiniPlayerContainer(null, null);
+      registerMiniHeroAnchors(null);
       registerMiniPlayerCatchCallback(null);
     };
   }, [currentTrack?.id]);
@@ -710,6 +724,7 @@ export const VelvetMetaballVolumeMiniPlayer: React.FC<VelvetMetaballVolumeMiniPl
           <div
             ref={primaryContentRef}
             onClick={() => {
+              captureMiniHeroSnapshot();
               captureTransitionOrigin(artworkDiscRef.current, artworkUrl);
               onOpenFullPlayer();
             }}
@@ -739,6 +754,7 @@ export const VelvetMetaballVolumeMiniPlayer: React.FC<VelvetMetaballVolumeMiniPl
               </div>
 
               <button
+                ref={miniPlayBtnRef}
                 type="button"
                 onClick={handleTogglePlay}
                 disabled={isLoading}
@@ -767,7 +783,7 @@ export const VelvetMetaballVolumeMiniPlayer: React.FC<VelvetMetaballVolumeMiniPl
                 className="w-full flex items-center justify-between gap-2"
               >
                 <div className="min-w-0 leading-tight">
-                  <div className={`text-xs font-semibold truncate ${isFrost ? 'text-slate-900' : 'text-white'}`}>
+                  <div ref={miniTitleRef} className={`text-xs font-semibold truncate ${isFrost ? 'text-slate-900' : 'text-white'}`}>
                     {currentTrack.name}
                   </div>
                   <div className={`text-[10px] font-medium truncate flex items-center gap-1 ${
@@ -785,6 +801,7 @@ export const VelvetMetaballVolumeMiniPlayer: React.FC<VelvetMetaballVolumeMiniPl
                 </div>
 
                 <button
+                  ref={miniNextBtnRef}
                   type="button"
                   onClick={handleNext}
                   aria-label="Next track"
