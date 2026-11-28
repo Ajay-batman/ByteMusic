@@ -10,13 +10,15 @@ let pendingOrigin: TransitionOrigin | null = null;
 let miniPlayerArtworkEl: HTMLElement | null = null;
 let miniPlayerContainerEl: HTMLElement | null = null;
 let miniPlayerBounceEl: HTMLElement | null = null;
-let miniPlayerCatchCallback: (() => void) | null = null;
+let miniPlayerCatchCallback: ((impactMomentum?: number) => void) | null = null;
 
 /**
  * Registers an optional physics-loop callback (e.g. VelvetMetaballVolumeMiniPlayer's
  * 60fps spring impulse) to fire when the full player lands back into the mini-player.
  */
-export function registerMiniPlayerCatchCallback(cb: (() => void) | null): void {
+export function registerMiniPlayerCatchCallback(
+  cb: ((impactMomentum?: number) => void) | null
+): void {
   miniPlayerCatchCallback = cb;
 }
 
@@ -36,12 +38,12 @@ export function registerMiniPlayerContainer(
  * Plays a tactile squash-and-rebound "catch" bounce on the mini-player
  * right as the collapsing full player lands back into it.
  */
-export function triggerMiniPlayerCatchBounce(): void {
+export function triggerMiniPlayerCatchBounce(impactMomentum = 0.16): void {
   if (typeof window === 'undefined') return;
   try {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     if (miniPlayerCatchCallback) {
-      miniPlayerCatchCallback();
+      miniPlayerCatchCallback(impactMomentum);
       return;
     }
     const target = miniPlayerBounceEl || miniPlayerContainerEl;
@@ -74,18 +76,11 @@ export function hasMiniPlayerContainer(): boolean {
   }
 }
 
-function getClipInsetFromRect(containerRect: DOMRect, pillRect: DOMRect): string {
-  const top = Math.max(0, pillRect.top - containerRect.top);
-  const right = Math.max(0, containerRect.right - pillRect.right);
-  const bottom = Math.max(0, containerRect.bottom - pillRect.bottom);
-  const left = Math.max(0, pillRect.left - containerRect.left);
-  const radius = Math.min(36, Math.round(pillRect.height / 2));
-  return `inset(${top.toFixed(1)}px ${right.toFixed(1)}px ${bottom.toFixed(1)}px ${left.toFixed(1)}px round ${radius}px)`;
-}
-
 /**
- * Container Transform (Open): expands the full player sheet directly from the
- * mini-player pill bounds using GPU-composited clip-path + transform + opacity.
+ * Critically-damped Hero Container Transform (Open): expands the full player sheet
+ * directly from the mini-player pill bounds using the spring constants from
+ * ios_liquid_glass_hero_music_player.tsx (omegaStiff: 170, omegaDamp: 26.2) with
+ * aerodynamic elongation and GPU-composited clip-path + transform.
  */
 export function runContainerOpenFromMiniPlayer(sheetEl: HTMLElement | null): boolean {
   if (!sheetEl || !miniPlayerContainerEl || typeof window === 'undefined') return false;
@@ -97,27 +92,50 @@ export function runContainerOpenFromMiniPlayer(sheetEl: HTMLElement | null): boo
 
     const dx = pill.left + pill.width / 2 - (sheet.left + sheet.width / 2);
     const dy = pill.top + pill.height / 2 - (sheet.top + sheet.height / 2);
-    const clipStart = getClipInsetFromRect(sheet, pill);
+    const topStart = Math.max(0, pill.top - sheet.top);
+    const rightStart = Math.max(0, sheet.right - pill.right);
+    const bottomStart = Math.max(0, sheet.bottom - pill.bottom);
+    const leftStart = Math.max(0, pill.left - sheet.left);
+    const radiusStart = Math.min(36, Math.round(pill.height / 2));
 
-    sheetEl.animate(
-      [
-        {
-          clipPath: clipStart,
-          transform: `translate3d(${(dx * 0.14).toFixed(1)}px, ${(dy * 0.14).toFixed(1)}px, 0) scale(0.95)`,
-          opacity: 0.45,
-        },
-        {
-          clipPath: 'inset(0px 0px 0px 0px round 0px)',
-          transform: 'translate3d(0, 0, 0) scale(1)',
-          opacity: 1,
-        },
-      ],
-      {
-        duration: 340,
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-        fill: 'backwards',
+    let progress = 0;
+    let velocity = 0;
+    let lastNow = performance.now();
+    let rafId = 0;
+    const omegaStiff = 170;
+    const omegaDamp = 26.2;
+
+    const step = (now: number) => {
+      const dt = Math.min(0.05, (now - lastNow) / 1000);
+      lastNow = now;
+      const subDt = dt / 2;
+      for (let i = 0; i < 2; i++) {
+        const force = (1 - progress) * omegaStiff - velocity * omegaDamp;
+        velocity += force * subDt;
+        progress += velocity * subDt;
       }
-    );
+
+      const t = Math.max(0, Math.min(1.06, progress));
+      const inv = 1 - Math.min(1, t);
+      const speedStretch = Math.min(Math.abs(velocity) * 0.04, 0.12);
+      const scaleX = (1 - speedStretch * 0.22) * (1 - inv * 0.05);
+      const scaleY = (1 + speedStretch * 0.3) * (1 - inv * 0.05);
+
+      sheetEl.style.clipPath = `inset(${(topStart * inv).toFixed(1)}px ${(rightStart * inv).toFixed(1)}px ${(bottomStart * inv).toFixed(1)}px ${(leftStart * inv).toFixed(1)}px round ${(radiusStart * inv).toFixed(1)}px)`;
+      sheetEl.style.transform = `translate3d(${(dx * 0.14 * inv).toFixed(1)}px, ${(dy * 0.14 * inv).toFixed(1)}px, 0) scale(${scaleX.toFixed(4)}, ${scaleY.toFixed(4)})`;
+      sheetEl.style.opacity = Math.min(1, 0.45 + Math.min(1, t) * 0.55).toFixed(3);
+
+      if (Math.abs(1 - progress) < 0.004 && Math.abs(velocity) < 0.015) {
+        sheetEl.style.clipPath = '';
+        sheetEl.style.transform = '';
+        sheetEl.style.opacity = '';
+        return;
+      }
+      rafId = requestAnimationFrame(step);
+    };
+
+    rafId = requestAnimationFrame(step);
+    void rafId;
     return true;
   } catch {
     return false;
@@ -125,8 +143,9 @@ export function runContainerOpenFromMiniPlayer(sheetEl: HTMLElement | null): boo
 }
 
 /**
- * Container Transform (Close): collapses the full player sheet directly back
- * into the mini-player pill bounds.
+ * Critically-damped Hero Container Transform (Close): collapses the full player sheet
+ * back into the mini-player pill bounds (omegaStiff: 210, omegaDamp: 25.5) and fires
+ * the kinetic impact reaction on the mini-player at t >= 0.88.
  */
 export function runContainerCloseToMiniPlayer(sheetEl: HTMLElement | null): boolean {
   if (!sheetEl || !miniPlayerContainerEl || typeof window === 'undefined') return false;
@@ -138,30 +157,51 @@ export function runContainerCloseToMiniPlayer(sheetEl: HTMLElement | null): bool
 
     const dx = pill.left + pill.width / 2 - (sheet.left + sheet.width / 2);
     const dy = pill.top + pill.height / 2 - (sheet.top + sheet.height / 2);
-    const clipEnd = getClipInsetFromRect(sheet, pill);
+    const topEnd = Math.max(0, pill.top - sheet.top);
+    const rightEnd = Math.max(0, sheet.right - pill.right);
+    const bottomEnd = Math.max(0, sheet.bottom - pill.bottom);
+    const leftEnd = Math.max(0, pill.left - sheet.left);
+    const radiusEnd = Math.min(36, Math.round(pill.height / 2));
 
-    sheetEl.animate(
-      [
-        {
-          clipPath: 'inset(0px 0px 0px 0px round 0px)',
-          transform: 'translate3d(0, 0, 0) scale(1)',
-          opacity: 1,
-        },
-        {
-          clipPath: clipEnd,
-          transform: `translate3d(${(dx * 0.14).toFixed(1)}px, ${(dy * 0.14).toFixed(1)}px, 0) scale(0.94)`,
-          opacity: 0.12,
-        },
-      ],
-      {
-        duration: 255,
-        easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
-        fill: 'forwards',
+    let progress = 0;
+    let velocity = 0;
+    let lastNow = performance.now();
+    let impactTriggered = false;
+    const omegaStiff = 210;
+    const omegaDamp = 25.5;
+
+    const step = (now: number) => {
+      const dt = Math.min(0.05, (now - lastNow) / 1000);
+      lastNow = now;
+      const subDt = dt / 2;
+      for (let i = 0; i < 2; i++) {
+        const force = (1 - progress) * omegaStiff - velocity * omegaDamp;
+        velocity += force * subDt;
+        progress += velocity * subDt;
       }
-    );
-    window.setTimeout(() => {
-      triggerMiniPlayerCatchBounce();
-    }, 190);
+
+      const t = Math.max(0, Math.min(1, progress));
+      const speedStretch = Math.min(Math.abs(velocity) * 0.04, 0.12);
+      const scaleX = (1 - speedStretch * 0.22) * (1 - t * 0.06);
+      const scaleY = (1 + speedStretch * 0.3) * (1 - t * 0.06);
+
+      sheetEl.style.clipPath = `inset(${(topEnd * t).toFixed(1)}px ${(rightEnd * t).toFixed(1)}px ${(bottomEnd * t).toFixed(1)}px ${(leftEnd * t).toFixed(1)}px round ${(radiusEnd * t).toFixed(1)}px)`;
+      sheetEl.style.transform = `translate3d(${(dx * 0.14 * t).toFixed(1)}px, ${(dy * 0.14 * t).toFixed(1)}px, 0) scale(${scaleX.toFixed(4)}, ${scaleY.toFixed(4)})`;
+      sheetEl.style.opacity = Math.max(0.08, 1 - t * 0.92).toFixed(3);
+
+      if (!impactTriggered && t >= 0.86) {
+        impactTriggered = true;
+        const impactMomentum = Math.max(0.14, Math.min(0.26, Math.abs(velocity) * 0.12));
+        triggerMiniPlayerCatchBounce(impactMomentum);
+      }
+
+      if (Math.abs(1 - progress) < 0.006 && Math.abs(velocity) < 0.02) {
+        return;
+      }
+      requestAnimationFrame(step);
+    };
+
+    requestAnimationFrame(step);
     return true;
   } catch {
     return false;

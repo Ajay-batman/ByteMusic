@@ -121,13 +121,18 @@ export const VelvetMetaballVolumeMiniPlayer: React.FC<VelvetMetaballVolumeMiniPl
   useEffect(() => {
     registerMiniPlayerArtwork(artworkDiscRef.current);
     registerMiniPlayerContainer(primaryContentRef.current, bounceStageRef.current);
-    registerMiniPlayerCatchCallback(() => {
+    registerMiniPlayerCatchCallback((impactMomentum = 0.16) => {
       const s = phys.current;
-      // Exact same 60fps liquid-glass spring impulse as volume-droplet merge,
-      // directed vertically to catch the collapsing full player.
-      s.pScaleVx += 0.14;
-      s.pScaleVy -= 0.12;
-      s.pVy += 2.6;
+      // Exact kinetic impact reaction from ios_liquid_glass_hero_music_player.tsx:
+      // 1. Downward kinetic drop & elastic squash on the Mini-Player Pill
+      s.pVy += 7.4;
+      s.pScaleVx += impactMomentum;
+      s.pScaleVy -= impactMomentum * 0.88;
+      // 2. Sympathetic liquid shockwave & ripple into the Satellite Volume Droplet
+      s.sVx += 4.8;
+      s.sVy += 2.9;
+      s.sScaleVx -= impactMomentum * 0.72;
+      s.sScaleVy += impactMomentum * 0.68;
       wakePhysicsRef.current?.();
     });
     return () => {

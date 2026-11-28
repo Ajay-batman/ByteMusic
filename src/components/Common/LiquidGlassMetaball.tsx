@@ -143,6 +143,8 @@ export const LiquidGlassMetaballNav: React.FC<LiquidGlassMetaballNavProps> = ({
     isDragging: false,
     pointerId: null as number | null,
     pointerDownX: 0,
+    navCenterX: 0,
+    lastLocalX: 0,
     dragStartX: 0,
     suppressNextClick: false,
     lastFrameTime: typeof performance !== 'undefined' ? performance.now() : 0,
@@ -420,14 +422,24 @@ export const LiquidGlassMetaballNav: React.FC<LiquidGlassMetaballNavProps> = ({
     itemsRef.current[index]?.onSelect();
   };
 
-  // Non-blocking pointer handlers: clicks fire cleanly on buttons, while dragging > 6px engages scrub
+  // Immediate capture on nav pointerdown so single-touch slide never gets stolen by buttons on mobile
   const handleNavPointerDown = (e: React.PointerEvent<HTMLElement>) => {
-    if (phys.current.interactionMode === 'click') return;
-    phys.current.pointerActive = true;
-    phys.current.isDragging = false;
-    phys.current.pointerId = e.pointerId;
-    phys.current.pointerDownX = e.clientX;
-    phys.current.dragStartX = e.clientX - phys.current.sX;
+    const s = phys.current;
+    if (s.interactionMode === 'click') return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    s.pointerActive = true;
+    s.isDragging = false;
+    s.pointerId = e.pointerId;
+    s.pointerDownX = e.clientX;
+    s.navCenterX = centerX;
+    s.lastLocalX = e.clientX - centerX;
+    s.dragStartX = e.clientX - s.sX;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if capture is unavailable
+    }
     wakePhysicsRef.current?.();
   };
 
@@ -436,20 +448,17 @@ export const LiquidGlassMetaballNav: React.FC<LiquidGlassMetaballNavProps> = ({
     if (!s.pointerActive || s.interactionMode === 'click') return;
 
     const delta = Math.abs(e.clientX - s.pointerDownX);
-    if (!s.isDragging && delta > 4) {
+    if (!s.isDragging && delta > 3) {
       s.isDragging = true;
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {
-        // Ignore if capture is unavailable
-      }
     }
 
     if (s.isDragging) {
       const minX = getTargetX(0, s.trackWidth, s.padding, s.itemSize, s.step);
       const maxX = getTargetX(itemsRef.current.length - 1, s.trackWidth, s.padding, s.itemSize, s.step);
-      const rawX = e.clientX - s.dragStartX;
-      s.sTargetX = Math.max(minX, Math.min(maxX, rawX));
+      const localX = e.clientX - s.navCenterX;
+      s.lastLocalX = localX;
+      s.sTargetX = Math.max(minX, Math.min(maxX, localX));
+      wakePhysicsRef.current?.();
     }
   };
 
@@ -460,31 +469,25 @@ export const LiquidGlassMetaballNav: React.FC<LiquidGlassMetaballNavProps> = ({
     s.pointerActive = false;
     s.isDragging = false;
 
-    if (wasDragging) {
-      try {
-        if (s.pointerId !== null && e.currentTarget.hasPointerCapture(s.pointerId)) {
-          e.currentTarget.releasePointerCapture(s.pointerId);
-        }
-      } catch {
-        // Ignore
+    try {
+      if (s.pointerId !== null && e.currentTarget.hasPointerCapture(s.pointerId)) {
+        e.currentTarget.releasePointerCapture(s.pointerId);
       }
-
-      s.suppressNextClick = true;
-      setTimeout(() => {
-        phys.current.suppressNextClick = false;
-      }, 250);
-
-      let nearestIdx = 0;
-      let minDist = Infinity;
-      itemsRef.current.forEach((_, idx) => {
-        const d = Math.abs(s.sX - getTargetX(idx, s.trackWidth, s.padding, s.itemSize, s.step));
-        if (d < minDist) {
-          minDist = d;
-          nearestIdx = idx;
-        }
-      });
-      selectIndex(nearestIdx);
+    } catch {
+      // Ignore
     }
+
+    const refX = wasDragging ? s.sX : e.clientX - s.navCenterX;
+    let nearestIdx = 0;
+    let minDist = Infinity;
+    itemsRef.current.forEach((_, idx) => {
+      const d = Math.abs(refX - getTargetX(idx, s.trackWidth, s.padding, s.itemSize, s.step));
+      if (d < minDist) {
+        minDist = d;
+        nearestIdx = idx;
+      }
+    });
+    selectIndex(nearestIdx);
   };
 
   const contrast = Math.round(18 + viscosity * 0.45);
@@ -668,7 +671,7 @@ export const LiquidGlassMetaballNav: React.FC<LiquidGlassMetaballNavProps> = ({
                 height: ITEM_SIZE,
                 WebkitTapHighlightColor: 'transparent',
               }}
-              className={`relative rounded-full flex items-center justify-center transition-colors duration-200 cursor-pointer touch-none ${
+              className={`relative rounded-full flex items-center justify-center transition-colors duration-200 pointer-events-none touch-none ${
                 useDarkInk
                   ? isActive
                     ? 'text-slate-950 scale-110'
