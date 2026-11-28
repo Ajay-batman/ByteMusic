@@ -8,11 +8,12 @@ import { HomeRoute } from './components/Home/HomeRoute';
 import { BottomPlayerBar } from './components/Player/BottomPlayerBar';
 import { MobileBottomNav } from './components/Mobile/MobileBottomNav';
 import { MobileMiniPlayer } from './components/Mobile/MobileMiniPlayer';
+import { MobileNowPlaying } from './components/Mobile/MobileNowPlaying';
 import { VelvetMetaballNav } from './components/Velvet/VelvetMetaballNav';
 import { ThemePickerModal } from './components/Common/ThemePickerModal';
 import { HeroPlayerTransitionOverlay } from './components/Common/HeroPlayerTransitionOverlay';
 import { AppView, Playlist } from './types/spotify';
-import { getRouteTransitionClass, prefetchRouteChunks } from './utils/motion';
+import { getRouteTransitionClass, prefetchRouteChunks, registerHeroCollapseCompleteCallback } from './utils/motion';
 import { Loader2 } from 'lucide-react';
 
 // Route code splitting for faster startup & reduced initial JS parse time
@@ -21,7 +22,6 @@ const PlaylistRoute = lazy(() => import('./components/Playlist/PlaylistRoute').t
 const LibraryRoute = lazy(() => import('./components/Library/LibraryRoute').then((m) => ({ default: m.LibraryRoute })));
 const AboutRoute = lazy(() => import('./components/About/AboutRoute').then((m) => ({ default: m.AboutRoute })));
 const DownloaderRoute = lazy(() => import('./components/Downloader/DownloaderRoute').then((m) => ({ default: m.DownloaderRoute })));
-const MobileNowPlaying = lazy(() => import('./components/Mobile/MobileNowPlaying').then((m) => ({ default: m.MobileNowPlaying })));
 
 const RouteLoadingFallback: React.FC = () => (
   <div className="flex-1 flex flex-col items-center justify-center p-8 text-[#b3b3b3]">
@@ -67,11 +67,17 @@ const AppContent: React.FC = () => {
 
   useEffect(() => {
     if (playerStage !== 'closing') return;
+    registerHeroCollapseCompleteCallback(() => {
+      setPlayerStage('closed');
+    });
     const timer = window.setTimeout(() => {
       setPlayerStage('closed');
-    }, 320);
-    return () => window.clearTimeout(timer);
-  }, [playerStage]);
+    }, isVelvetStyle ? 650 : 320);
+    return () => {
+      registerHeroCollapseCompleteCallback(null);
+      window.clearTimeout(timer);
+    };
+  }, [playerStage, isVelvetStyle]);
 
   const navigateToView = useCallback((nextView: AppView, forceReplay = false) => {
     const prev = previousViewRef.current;
@@ -246,9 +252,7 @@ const AppContent: React.FC = () => {
 
       {/* Mobile Expandable Now Playing Screen */}
       {playerStage !== 'closed' && (
-        <Suspense fallback={null}>
-          <MobileNowPlaying onClose={closeMobilePlayer} isClosing={playerStage === 'closing'} />
-        </Suspense>
+        <MobileNowPlaying onClose={closeMobilePlayer} isClosing={playerStage === 'closing'} />
       )}
 
       {/* Global Multi-Theme Picker Modal */}

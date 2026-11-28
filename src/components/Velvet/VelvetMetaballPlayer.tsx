@@ -1016,12 +1016,12 @@ export const VelvetMetaballFullPlayer: React.FC<VelvetMetaballFullPlayerProps> =
               </div>
             </div>
 
-            {/* Track Title, Artist & 16-Bar Live Frequency Visualizer */}
-            <div className="text-center mt-4 w-full">
-              <h1 ref={expTitleRef} className={`text-xl font-bold tracking-tight truncate px-2 ${isFrost ? 'text-slate-900' : 'text-white'}`}>
+            {/* Track Title, Artist, 16-Bar Live Frequency Visualizer & Scrubber */}
+            <div className="text-center mt-4 w-full flex flex-col items-center">
+              <h1 ref={expTitleRef} className={`inline-block max-w-full text-xl font-bold tracking-tight truncate px-2 ${isFrost ? 'text-slate-900' : 'text-white'}`}>
                 {currentTrack.name}
               </h1>
-              <div ref={cardSubDetailsRef}>
+              <div ref={cardSubDetailsRef} className="w-full flex flex-col items-center">
                 <p className={`text-xs font-medium mt-0.5 truncate px-2 ${isFrost ? 'text-slate-600' : 'text-white/65'}`}>
                   {currentTrack.artists.map((a) => a.name).join(', ')} • Lossless Audio
                 </p>
@@ -1042,72 +1042,72 @@ export const VelvetMetaballFullPlayer: React.FC<VelvetMetaballFullPlayerProps> =
                     />
                   ))}
                 </div>
-              </div>
-            </div>
 
-            {/* METABALL LIQUID GLASS SCRUBBER / PROGRESS BAR */}
-            <div className="w-full mt-4 flex flex-col items-center">
-              <div
-                role="slider"
-                tabIndex={0}
-                aria-label="Track Progress Scrubber"
-                aria-valuemin={0}
-                aria-valuemax={Math.round(effectiveDurationSec)}
-                aria-valuenow={Math.round(displayedSeconds)}
-                onPointerDown={handleScrubPointerDown}
-                onPointerMove={handleScrubPointerMove}
-                onPointerUp={handleScrubPointerUp}
-                onPointerCancel={handleScrubPointerUp}
-                style={{ width: SCRUB_WIDTH, height: THUMB_SIZE + 8 }}
-                className="relative flex items-center justify-center cursor-pointer touch-none"
-              >
-                {/* Scrubber Layer 1: SVG Gooey Metaball Track + Stretching Droplet */}
-                <div
-                  style={{ filter: `url(#liquid-fusion-${filterId})` }}
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.28]"
-                >
+                {/* METABALL LIQUID GLASS SCRUBBER / PROGRESS BAR */}
+                <div className="w-full mt-4 flex flex-col items-center">
                   <div
-                    ref={scrubTrackGooRef}
-                    style={{ width: SCRUB_WIDTH, height: SCRUB_HEIGHT }}
-                    className="absolute rounded-full bg-white"
-                  />
-                  <div
-                    ref={scrubThumbGooRef}
-                    style={{ width: THUMB_SIZE, height: THUMB_SIZE }}
-                    className="absolute rounded-full bg-white"
+                    role="slider"
+                    tabIndex={0}
+                    aria-label="Track Progress Scrubber"
+                    aria-valuemin={0}
+                    aria-valuemax={Math.round(effectiveDurationSec)}
+                    aria-valuenow={Math.round(displayedSeconds)}
+                    onPointerDown={handleScrubPointerDown}
+                    onPointerMove={handleScrubPointerMove}
+                    onPointerUp={handleScrubPointerUp}
+                    onPointerCancel={handleScrubPointerUp}
+                    style={{ width: SCRUB_WIDTH, height: THUMB_SIZE + 8 }}
+                    className="relative flex items-center justify-center cursor-pointer touch-none"
+                  >
+                    {/* Scrubber Layer 1: SVG Gooey Metaball Track + Stretching Droplet */}
+                    <div
+                      style={{ filter: `url(#liquid-fusion-${filterId})` }}
+                      className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.28]"
+                    >
+                      <div
+                        ref={scrubTrackGooRef}
+                        style={{ width: SCRUB_WIDTH, height: SCRUB_HEIGHT }}
+                        className="absolute rounded-full bg-white"
+                      />
+                      <div
+                        ref={scrubThumbGooRef}
+                        style={{ width: THUMB_SIZE, height: THUMB_SIZE }}
+                        className="absolute rounded-full bg-white"
+                      />
+                    </div>
+
+                    {/* Scrubber Layer 2: Crisp Specular Glass Groove & Droplet Thumb */}
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                      <div
+                        style={{ width: SCRUB_WIDTH, height: SCRUB_HEIGHT }}
+                        className={`absolute rounded-full border ${isFrost ? 'bg-slate-300/50 border-slate-400/40' : 'bg-white/15 border-white/30'}`}
+                      />
+                      <div
+                        ref={scrubThumbGlassRef}
+                        style={{
+                          width: THUMB_SIZE,
+                          height: THUMB_SIZE,
+                          backdropFilter: 'blur(12px) saturate(185%)',
+                          WebkitBackdropFilter: 'blur(12px) saturate(185%)',
+                          boxShadow: `inset 0 1.5px 1px rgba(255,255,255,0.85), 0 6px 16px rgba(0,0,0,0.5)`,
+                        }}
+                        className={`absolute rounded-full border ${isFrost ? 'bg-white/90 border-slate-300 shadow-sm' : 'bg-white/30 border-white/70'}`}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Elapsed, BPM & Remaining Timestamps (isolated 4Hz subscriber) */}
+                  <VelvetProgressSync
+                    physRef={phys}
+                    wakePhysicsRef={wakePhysicsRef}
+                    fallbackDurationMs={currentTrack.duration.milliseconds}
+                    scrubWidth={SCRUB_WIDTH}
+                    scrubDisplaySec={scrubDisplaySec}
+                    bpm={currentTrack.bpm || 116}
+                    isFrost={isFrost}
                   />
                 </div>
-
-                {/* Scrubber Layer 2: Crisp Specular Glass Groove & Droplet Thumb */}
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <div
-                    style={{ width: SCRUB_WIDTH, height: SCRUB_HEIGHT }}
-                    className={`absolute rounded-full border ${isFrost ? 'bg-slate-300/50 border-slate-400/40' : 'bg-white/15 border-white/30'}`}
-                  />
-                  <div
-                    ref={scrubThumbGlassRef}
-                    style={{
-                      width: THUMB_SIZE,
-                      height: THUMB_SIZE,
-                      backdropFilter: 'blur(12px) saturate(185%)',
-                      WebkitBackdropFilter: 'blur(12px) saturate(185%)',
-                      boxShadow: `inset 0 1.5px 1px rgba(255,255,255,0.85), 0 6px 16px rgba(0,0,0,0.5)`,
-                    }}
-                    className={`absolute rounded-full border ${isFrost ? 'bg-white/90 border-slate-300 shadow-sm' : 'bg-white/30 border-white/70'}`}
-                  />
-                </div>
               </div>
-
-              {/* Elapsed, BPM & Remaining Timestamps (isolated 4Hz subscriber) */}
-              <VelvetProgressSync
-                physRef={phys}
-                wakePhysicsRef={wakePhysicsRef}
-                fallbackDurationMs={currentTrack.duration.milliseconds}
-                scrubWidth={SCRUB_WIDTH}
-                scrubDisplaySec={scrubDisplaySec}
-                bpm={currentTrack.bpm || 116}
-                isFrost={isFrost}
-              />
             </div>
           </div>
         </div>

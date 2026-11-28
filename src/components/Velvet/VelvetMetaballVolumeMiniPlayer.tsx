@@ -783,7 +783,7 @@ export const VelvetMetaballVolumeMiniPlayer: React.FC<VelvetMetaballVolumeMiniPl
                 className="w-full flex items-center justify-between gap-2"
               >
                 <div className="min-w-0 leading-tight">
-                  <div ref={miniTitleRef} className={`text-xs font-semibold truncate ${isFrost ? 'text-slate-900' : 'text-white'}`}>
+                  <div ref={miniTitleRef} className={`inline-block max-w-full text-xs font-semibold truncate ${isFrost ? 'text-slate-900' : 'text-white'}`}>
                     {currentTrack.name}
                   </div>
                   <div className={`text-[10px] font-medium truncate flex items-center gap-1 ${
