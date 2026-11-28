@@ -315,18 +315,40 @@ function lerpNum(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-function initHeroGhostBox(
+function initHeroCircleBox(
   el: HTMLElement | null,
-  baseRect: RectSnap | null,
-  borderRadius: number
+  baseRect: RectSnap | null
 ): void {
   if (!el || !baseRect) return;
   el.style.width = `${baseRect.width.toFixed(1)}px`;
   el.style.height = `${baseRect.height.toFixed(1)}px`;
-  el.style.borderRadius = `${borderRadius.toFixed(1)}px`;
+  el.style.borderRadius = '9999px';
 }
 
-function applyHeroRectTransform(
+function applyHeroShellTransform(
+  el: HTMLElement | null,
+  fromR: RectSnap | null,
+  toR: RectSnap | null,
+  t: number,
+  radiusFrom: number,
+  radiusTo: number,
+  squashX = 1,
+  squashY = 1
+): void {
+  if (!el || !fromR || !toR) return;
+  const cx = lerpNum(fromR.cx, toR.cx, t);
+  const cy = lerpNum(fromR.cy, toR.cy, t);
+  const w = lerpNum(fromR.width, toR.width, t);
+  const h = lerpNum(fromR.height, toR.height, t);
+  const r = lerpNum(radiusFrom, radiusTo, t);
+
+  el.style.width = `${w.toFixed(1)}px`;
+  el.style.height = `${h.toFixed(1)}px`;
+  el.style.borderRadius = `${r.toFixed(1)}px`;
+  el.style.transform = `translate3d(${(cx - w / 2).toFixed(2)}px, ${(cy - h / 2).toFixed(2)}px, 0) scale(${squashX.toFixed(4)}, ${squashY.toFixed(4)})`;
+}
+
+function applyHeroCircleTransform(
   el: HTMLElement | null,
   fromR: RectSnap | null,
   toR: RectSnap | null,
@@ -363,11 +385,10 @@ export function runHeroExpandTransition(exp: ExpandedHeroAnchors): boolean {
 
   if (activeHeroRafId) cancelAnimationFrame(activeHeroRafId);
 
-  // Size all ghosts once before animation so every rAF frame is pure GPU transform-only
-  initHeroGhostBox(heroOverlayRefs.shell, to.shell, 38);
-  initHeroGhostBox(heroOverlayRefs.disc, to.disc, (to.disc.width || 128) / 2);
-  initHeroGhostBox(heroOverlayRefs.play, to.play, (to.play.width || 54) / 2);
-  initHeroGhostBox(heroOverlayRefs.next, to.next, (to.next.width || 54) / 2);
+  // Size circle ghosts once before animation; shell morphs width/height/radius cleanly without corner distortion
+  initHeroCircleBox(heroOverlayRefs.disc, to.disc);
+  initHeroCircleBox(heroOverlayRefs.play, to.play);
+  initHeroCircleBox(heroOverlayRefs.next, to.next);
 
   // Hide destination elements while Hero Ghosts fly
   if (exp.disc) exp.disc.style.opacity = '0';
@@ -379,45 +400,35 @@ export function runHeroExpandTransition(exp: ExpandedHeroAnchors): boolean {
   if (exp.cardTopBar) exp.cardTopBar.style.opacity = '0';
   if (exp.cardSubDetails) exp.cardSubDetails.style.opacity = '0';
   if (exp.backdrop) exp.backdrop.style.opacity = '0';
-  heroOverlayRefs.overlay.style.opacity = '1';
 
   let progress = 0;
   let velocity = 0;
   let lastNow = performance.now();
-  const omegaStiff = 290;
-  const omegaDamp = 34.0;
+  const omegaStiff = 240;
+  const omegaDamp = 30.5;
 
-  const tick = (now: number) => {
-    const dt = Math.min(0.05, (now - lastNow) / 1000);
-    lastNow = now;
-    const subDt = dt / 2;
-    for (let i = 0; i < 2; i++) {
-      const force = (1 - progress) * omegaStiff - velocity * omegaDamp;
-      velocity += force * subDt;
-      progress += velocity * subDt;
-    }
-
-    const t = progress;
+  const renderFrame = (t: number, vel: number) => {
     const clampedT = Math.max(0, Math.min(1, t));
-    const speedStretch = Math.min(Math.abs(velocity) * 0.032, 0.12);
+    const speedStretch = Math.min(Math.abs(vel) * 0.032, 0.12);
     const arcWave = Math.sin(clampedT * Math.PI);
 
     if (exp.backdrop) {
       exp.backdrop.style.opacity = Math.min(1, clampedT * 1.45).toFixed(3);
     }
 
-    applyHeroRectTransform(
+    applyHeroShellTransform(
       heroOverlayRefs?.shell || null,
       from.shell,
       to.shell,
-      to.shell,
       t,
+      (from.shell?.height || 58) / 2,
+      38,
       1 - speedStretch * 0.24,
       1 + speedStretch * 0.34
     );
 
     if (from.disc) {
-      applyHeroRectTransform(
+      applyHeroCircleTransform(
         heroOverlayRefs?.disc || null,
         { ...from.disc, cy: from.disc.cy - arcWave * 10 },
         to.disc,
@@ -438,7 +449,7 @@ export function runHeroExpandTransition(exp: ExpandedHeroAnchors): boolean {
     }
 
     if (from.play) {
-      applyHeroRectTransform(
+      applyHeroCircleTransform(
         heroOverlayRefs?.play || null,
         { ...from.play, cx: from.play.cx - arcWave * 16, cy: from.play.cy + arcWave * 8 },
         to.play,
@@ -450,7 +461,7 @@ export function runHeroExpandTransition(exp: ExpandedHeroAnchors): boolean {
     }
 
     if (from.next) {
-      applyHeroRectTransform(
+      applyHeroCircleTransform(
         heroOverlayRefs?.next || null,
         { ...from.next, cx: from.next.cx + arcWave * 20, cy: from.next.cy + arcWave * 9 },
         to.next,
@@ -479,7 +490,25 @@ export function runHeroExpandTransition(exp: ExpandedHeroAnchors): boolean {
       exp.cardSubDetails.style.opacity = easedDetail.toFixed(3);
       exp.cardSubDetails.style.transform = `translate3d(0, ${((1 - easedDetail) * 16).toFixed(2)}px, 0)`;
     }
+  };
 
+  // Position all ghosts synchronously at t = 0 BEFORE revealing overlay (prevents 1-frame (0,0) flash)
+  renderFrame(0, 0);
+  heroOverlayRefs.overlay.style.opacity = '1';
+
+  const tick = (now: number) => {
+    const dt = Math.min(0.05, (now - lastNow) / 1000);
+    lastNow = now;
+    const subDt = dt / 2;
+    for (let i = 0; i < 2; i++) {
+      const force = (1 - progress) * omegaStiff - velocity * omegaDamp;
+      velocity += force * subDt;
+      progress += velocity * subDt;
+    }
+
+    renderFrame(progress, velocity);
+
+    const t = progress;
     if (Math.abs(1 - t) < 0.004 && Math.abs(velocity) < 0.015) {
       activeHeroRafId = 0;
       if (heroOverlayRefs?.overlay) heroOverlayRefs.overlay.style.opacity = '0';
@@ -524,55 +553,44 @@ export function runHeroCollapseTransition(exp: ExpandedHeroAnchors): boolean {
 
   if (activeHeroRafId) cancelAnimationFrame(activeHeroRafId);
 
-  initHeroGhostBox(heroOverlayRefs.shell, from.shell, 38);
-  initHeroGhostBox(heroOverlayRefs.disc, from.disc, (from.disc.width || 128) / 2);
-  initHeroGhostBox(heroOverlayRefs.play, from.play, (from.play.width || 54) / 2);
-  initHeroGhostBox(heroOverlayRefs.next, from.next, (from.next.width || 54) / 2);
+  initHeroCircleBox(heroOverlayRefs.disc, from.disc);
+  initHeroCircleBox(heroOverlayRefs.play, from.play);
+  initHeroCircleBox(heroOverlayRefs.next, from.next);
 
   // Hide both live card & mini-player while the 5 ghosts fly down
   if (exp.cardWrapper) exp.cardWrapper.style.opacity = '0';
   if (exp.dockWrapper) exp.dockWrapper.style.opacity = '0';
   if (miniHeroAnchors.stage) miniHeroAnchors.stage.style.opacity = '0';
-  heroOverlayRefs.overlay.style.opacity = '1';
 
   let progress = 0;
   let velocity = 0;
   let lastNow = performance.now();
   let impactTriggered = false;
-  const omegaStiff = 340;
-  const omegaDamp = 36.0;
+  const omegaStiff = 280;
+  const omegaDamp = 32.0;
 
-  const tick = (now: number) => {
-    const dt = Math.min(0.05, (now - lastNow) / 1000);
-    lastNow = now;
-    const subDt = dt / 2;
-    for (let i = 0; i < 2; i++) {
-      const force = (1 - progress) * omegaStiff - velocity * omegaDamp;
-      velocity += force * subDt;
-      progress += velocity * subDt;
-    }
-
-    const t = progress;
+  const renderFrame = (t: number, vel: number) => {
     const clampedT = Math.max(0, Math.min(1, t));
-    const speedStretch = Math.min(Math.abs(velocity) * 0.032, 0.12);
+    const speedStretch = Math.min(Math.abs(vel) * 0.032, 0.12);
     const arcWave = Math.sin(clampedT * Math.PI);
 
     if (exp.backdrop) {
       exp.backdrop.style.opacity = Math.max(0, 1 - clampedT * 1.35).toFixed(3);
     }
 
-    applyHeroRectTransform(
+    applyHeroShellTransform(
       heroOverlayRefs?.shell || null,
       from.shell,
       to.shell,
-      from.shell,
       t,
+      38,
+      (to.shell?.height || 58) / 2,
       1 - speedStretch * 0.24,
       1 + speedStretch * 0.34
     );
 
     if (from.disc) {
-      applyHeroRectTransform(
+      applyHeroCircleTransform(
         heroOverlayRefs?.disc || null,
         { ...from.disc, cy: from.disc.cy - arcWave * 10 },
         to.disc,
@@ -593,7 +611,7 @@ export function runHeroCollapseTransition(exp: ExpandedHeroAnchors): boolean {
     }
 
     if (from.play) {
-      applyHeroRectTransform(
+      applyHeroCircleTransform(
         heroOverlayRefs?.play || null,
         { ...from.play, cx: from.play.cx - arcWave * 16, cy: from.play.cy + arcWave * 8 },
         to.play,
@@ -605,7 +623,7 @@ export function runHeroCollapseTransition(exp: ExpandedHeroAnchors): boolean {
     }
 
     if (from.next) {
-      applyHeroRectTransform(
+      applyHeroCircleTransform(
         heroOverlayRefs?.next || null,
         { ...from.next, cx: from.next.cx + arcWave * 20, cy: from.next.cy + arcWave * 9 },
         to.next,
@@ -623,10 +641,27 @@ export function runHeroCollapseTransition(exp: ExpandedHeroAnchors): boolean {
 
     if (!impactTriggered && t >= 0.88) {
       impactTriggered = true;
-      const impactMomentum = Math.max(0.14, Math.min(0.28, Math.abs(velocity) * 0.14));
+      const impactMomentum = Math.max(0.14, Math.min(0.28, Math.abs(vel) * 0.14));
       triggerMiniPlayerCatchBounce(impactMomentum);
     }
+  };
 
+  // Position all ghosts synchronously at t = 0 BEFORE revealing overlay (prevents 1-frame (0,0) flash)
+  renderFrame(0, 0);
+  heroOverlayRefs.overlay.style.opacity = '1';
+
+  const tick = (now: number) => {
+    const dt = Math.min(0.05, (now - lastNow) / 1000);
+    lastNow = now;
+    const subDt = dt / 2;
+    for (let i = 0; i < 2; i++) {
+      const force = (1 - progress) * omegaStiff - velocity * omegaDamp;
+      velocity += force * subDt;
+      progress += velocity * subDt;
+    }
+
+    renderFrame(progress, velocity);
+    const t = progress;
     if (Math.abs(1 - t) < 0.004 && Math.abs(velocity) < 0.015) {
       activeHeroRafId = 0;
       if (heroOverlayRefs?.overlay) heroOverlayRefs.overlay.style.opacity = '0';
